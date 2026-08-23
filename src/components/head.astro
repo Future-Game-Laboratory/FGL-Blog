@@ -43,20 +43,12 @@ const bgmSource = `${base}media/audio/hacking-to-the-gate.mp3`
   />
 
   <script is:inline>
-    let bgmPaused = false
     try {
-      const savedPlaybackState = localStorage.getItem('fgl-bgm-paused')
-      bgmPaused =
-        savedPlaybackState === null
-          ? localStorage.getItem('fgl-audio-muted') === 'true'
-          : savedPlaybackState === 'true'
-      localStorage.setItem('fgl-bgm-paused', String(bgmPaused))
-      localStorage.removeItem('fgl-audio-muted')
       if (sessionStorage.getItem('institute-boot-seen') === '1') {
         document.documentElement.dataset.boot = 'seen'
       }
     } catch {}
-    document.documentElement.dataset.bgmPaused = String(bgmPaused)
+    document.documentElement.dataset.bgmPaused = 'false'
     document.documentElement.dataset.bgmPlaying = 'false'
   </script>
   <ClientRouter />

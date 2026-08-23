@@ -238,7 +238,10 @@ test('site BGM starts early and exposes playback controls on both layouts', () =
   assert.ok(audioRoot)
   assert.match(audioRoot, /data-astro-transition-persist="site-audio"/)
   assert.match(audioRoot, /src="\/media\/audio\/hacking-to-the-gate\.mp3"/)
-  assert.match(audioRoot, /id="site-audio-bgm"[^>]*preload="auto"[^>]*loop/)
+  assert.match(
+    audioRoot,
+    /id="site-audio-bgm"[^>]*preload="auto"[^>]*autoplay[^>]*loop/,
+  )
   assert.equal((audioRoot.match(/<audio\b/g) ?? []).length, 1)
   assert.doesNotMatch(homepage, /(?:click|switch)\.mp3/)
   assert.ok(existsSync(join(dist, 'media/audio/hacking-to-the-gate.mp3')))
@@ -254,7 +257,7 @@ test('site BGM starts early and exposes playback controls on both layouts', () =
   assert.match(controller, /<script is:inline>/)
   assert.match(controller, /bgm\.play\(\)/)
   assert.match(controller, /bgm\?\.pause\(\)/)
-  assert.match(controller, /localStorage\.setItem\(playbackStorageKey/)
+  assert.doesNotMatch(controller, /localStorage|playbackStorageKey/)
   assert.match(controller, /document\.addEventListener\('pointerdown'/)
   assert.match(controller, /playing \? '暂停背景音乐' : '播放背景音乐'/)
   assert.match(controller, /\['play', 'playing', 'pause', 'ended'\]/)

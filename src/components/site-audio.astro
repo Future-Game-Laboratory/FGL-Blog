@@ -9,6 +9,7 @@ const bgmSource = withBase('/media/audio/hacking-to-the-gate.mp3')
     id="site-audio-bgm"
     src={bgmSource}
     preload="auto"
+    autoplay
     loop
     aria-hidden="true"></audio>
 </div>
@@ -58,12 +59,7 @@ const bgmSource = withBase('/media/audio/hacking-to-the-gate.mp3')
 </script>
 
 <script>
-  const playbackStorageKey = 'fgl-bgm-paused'
   let userPaused = false
-
-  try {
-    userPaused = localStorage.getItem(playbackStorageKey) === 'true'
-  } catch {}
 
   const getBgm = () => {
     const track = document.getElementById('site-audio-bgm')
@@ -127,15 +123,8 @@ const bgmSource = withBase('/media/audio/hacking-to-the-gate.mp3')
     }
   }
 
-  const storePlaybackPreference = () => {
-    try {
-      localStorage.setItem(playbackStorageKey, String(userPaused))
-    } catch {}
-  }
-
   const setBgmPlaying = (shouldPlay: boolean) => {
     userPaused = !shouldPlay
-    storePlaybackPreference()
 
     const bgm = getBgm()
     if (!shouldPlay) {
