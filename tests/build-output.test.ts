@@ -109,6 +109,21 @@ test('generated pages keep the single white theme and omit breadcrumbs', () => {
     assert.doesNotMatch(source, /id="theme-toggle"/)
     assert.doesNotMatch(source, /data-slot="breadcrumb"/)
     assert.doesNotMatch(source, /data-theme="dark"/)
+    assert.doesNotMatch(
+      source,
+      /<link\b[^>]*\brel=["'][^"']*(?:icon|apple-touch-icon)[^"']*["']/i,
+    )
+  }
+
+  for (const icon of [
+    'favicon.ico',
+    'favicon.svg',
+    'favicon-96x96.png',
+    'apple-touch-icon.png',
+    'web-app-manifest-192x192.png',
+    'web-app-manifest-512x512.png',
+  ]) {
+    assert.equal(existsSync(join(dist, icon)), false)
   }
 })
 
@@ -185,20 +200,22 @@ test('homepage keeps the ordered carousel, NEWS entry point, and lean footer', (
   )
 })
 
-test('site audio groups its media and covers desktop and mobile controls', () => {
+test('site BGM starts early and exposes playback controls on both layouts', () => {
   const homepage = readFileSync(join(dist, 'index.html'), 'utf8')
   const controller = readFileSync(
     join(root, 'src/components/site-audio.astro'),
     'utf8',
   )
+  const toggle = readFileSync(
+    join(root, 'src/components/audio-toggle.astro'),
+    'utf8',
+  )
+  const layout = readFileSync(join(root, 'src/layouts/layout.astro'), 'utf8')
   const desktopNavigation = homepage.match(
     /<div\b[^>]*class="desktop-navigation"[^>]*>[\s\S]*?<\/div>/,
   )?.[0]
   const mobileControls = homepage.match(
     /<div\b[^>]*class="navigation-controls"[^>]*>[\s\S]*?<\/div>/,
-  )?.[0]
-  const mobileNavigation = homepage.match(
-    /<nav\b[^>]*class="site-menu__nav"[^>]*>[\s\S]*?<\/nav>/,
   )?.[0]
   const audioRoot = homepage.match(
     /<div\b[^>]*id="site-audio"[^>]*>[\s\S]*?<\/div>/,
@@ -206,15 +223,7 @@ test('site audio groups its media and covers desktop and mobile controls', () =>
 
   assert.ok(desktopNavigation)
   assert.ok(mobileControls)
-  assert.ok(mobileNavigation)
-  assert.equal(
-    (desktopNavigation.match(/data-page-switch-sound/g) ?? []).length,
-    4,
-  )
-  assert.equal(
-    (mobileNavigation.match(/data-page-switch-sound/g) ?? []).length,
-    4,
-  )
+  assert.doesNotMatch(homepage, /data-page-switch-sound/)
   assert.equal(
     (homepage.match(/<button\b[^>]*data-audio-toggle/g) ?? []).length,
     2,
@@ -222,23 +231,35 @@ test('site audio groups its media and covers desktop and mobile controls', () =>
   assert.match(desktopNavigation, /data-audio-toggle/)
   assert.match(mobileControls, /data-audio-toggle/)
   assert.equal((homepage.match(/class="audio-wave__bar"/g) ?? []).length, 6)
-  assert.equal((homepage.match(/class="audio-wave__slash"/g) ?? []).length, 2)
+  assert.doesNotMatch(homepage, /audio-wave__slash/)
+  assert.equal((homepage.match(/aria-label="播放背景音乐"/g) ?? []).length, 2)
+  assert.equal((homepage.match(/aria-pressed="false"/g) ?? []).length, 2)
 
   assert.ok(audioRoot)
   assert.match(audioRoot, /data-astro-transition-persist="site-audio"/)
-  assert.match(audioRoot, /src="\/media\/audio\/click\.mp3"/)
-  assert.match(audioRoot, /src="\/media\/audio\/switch\.mp3"/)
   assert.match(audioRoot, /src="\/media\/audio\/hacking-to-the-gate\.mp3"/)
-  assert.match(audioRoot, /id="site-audio-bgm"[^>]*preload="metadata"[^>]*loop/)
-  for (const file of ['click.mp3', 'switch.mp3', 'hacking-to-the-gate.mp3']) {
-    assert.ok(existsSync(join(dist, 'media/audio', file)))
-  }
+  assert.match(audioRoot, /id="site-audio-bgm"[^>]*preload="auto"[^>]*loop/)
+  assert.equal((audioRoot.match(/<audio\b/g) ?? []).length, 1)
+  assert.doesNotMatch(homepage, /(?:click|switch)\.mp3/)
+  assert.ok(existsSync(join(dist, 'media/audio/hacking-to-the-gate.mp3')))
+  assert.equal(existsSync(join(dist, 'media/audio/click.mp3')), false)
+  assert.equal(existsSync(join(dist, 'media/audio/switch.mp3')), false)
   assert.equal(existsSync(join(dist, 'audio/page-switch.mp3')), false)
 
-  assert.match(controller, /localStorage\.setItem\(audioStorageKey/)
-  assert.match(controller, /target\.closest\(blankClickExclusions\)/)
-  assert.match(controller, /track\.pause\(\)/)
-  assert.match(controller, /audioMuted \? '开启声音' : '静音'/)
+  assert.match(
+    homepage,
+    /<link\b[^>]*rel="preload"[^>]*href="\/media\/audio\/hacking-to-the-gate\.mp3"[^>]*as="audio"/,
+  )
+  assert.ok(layout.indexOf('<SiteAudio />') < layout.indexOf('<NixieLoader />'))
+  assert.match(controller, /<script is:inline>/)
+  assert.match(controller, /bgm\.play\(\)/)
+  assert.match(controller, /bgm\?\.pause\(\)/)
+  assert.match(controller, /localStorage\.setItem\(playbackStorageKey/)
+  assert.match(controller, /document\.addEventListener\('pointerdown'/)
+  assert.match(controller, /playing \? '暂停背景音乐' : '播放背景音乐'/)
+  assert.match(controller, /\['play', 'playing', 'pause', 'ended'\]/)
+  assert.match(toggle, /data-bgm-playing='false'/)
+  assert.doesNotMatch(toggle, /audio-wave__slash/)
 })
 
 test('contact renders the email form while unconfigured channels stay hidden', () => {
@@ -309,6 +330,8 @@ test('section headers omit decorative labels and redundant rules', () => {
 test('draft sample projects stay out of the public WORKS page', () => {
   const works = readFileSync(join(dist, 'works/index.html'), 'utf8')
   assert.match(works, /歧光/)
+  assert.match(works, /\/_astro\/01-forked-light-cover\.[^"']+\.webp/)
+  assert.doesNotMatch(works, /\/_astro\/1200x630\.[^"']+\.webp/)
   assert.doesNotMatch(works, /Project [ABC]/)
   assert.doesNotMatch(works, /PROJECT \/ EXTERNAL/)
 })

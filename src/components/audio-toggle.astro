@@ -1,7 +1,7 @@
 <button
   class="audio-toggle"
   type="button"
-  aria-label="静音"
+  aria-label="播放背景音乐"
   aria-pressed="false"
   data-audio-toggle
 >
@@ -9,7 +9,6 @@
     <span class="audio-wave__bar"></span>
     <span class="audio-wave__bar"></span>
     <span class="audio-wave__bar"></span>
-    <span class="audio-wave__slash"></span>
   </span>
 </button>
 
@@ -65,36 +64,15 @@
     animation-duration: 840ms;
   }
 
-  .audio-wave__slash {
-    position: absolute;
-    inset: 50% auto auto 50%;
-    display: block;
-    width: 2px;
-    height: 1.7rem;
-    border-radius: 999px;
-    background: currentColor;
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(-42deg) scaleY(0.6);
-    transition:
-      opacity 160ms var(--ease-signal),
-      transform 160ms var(--ease-signal);
-  }
-
-  :global(html[data-audio-muted='true']) .audio-toggle,
-  .audio-toggle[aria-pressed='true'] {
+  :global(html[data-bgm-playing='false']) .audio-toggle,
+  .audio-toggle[aria-pressed='false'] {
     color: var(--muted-foreground);
   }
 
-  :global(html[data-audio-muted='true']) .audio-wave__bar,
-  .audio-toggle[aria-pressed='true'] .audio-wave__bar {
+  :global(html[data-bgm-playing='false']) .audio-wave__bar,
+  .audio-toggle[aria-pressed='false'] .audio-wave__bar {
     animation: none;
     transform: scaleY(0.38);
-  }
-
-  :global(html[data-audio-muted='true']) .audio-wave__slash,
-  .audio-toggle[aria-pressed='true'] .audio-wave__slash {
-    opacity: 1;
-    transform: translate(-50%, -50%) rotate(-42deg) scaleY(1);
   }
 
   @keyframes audio-wave-pulse {
@@ -128,13 +106,9 @@
       transform: scaleY(0.54);
     }
 
-    :global(html[data-audio-muted='true']) .audio-wave__bar,
-    .audio-toggle[aria-pressed='true'] .audio-wave__bar {
+    :global(html[data-bgm-playing='false']) .audio-wave__bar,
+    .audio-toggle[aria-pressed='false'] .audio-wave__bar {
       transform: scaleY(0.38);
-    }
-
-    .audio-wave__slash {
-      transition-duration: 0.01ms;
     }
   }
 </style>

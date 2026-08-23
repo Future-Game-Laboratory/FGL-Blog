@@ -1,222 +1,164 @@
 ---
 import { withBase } from '@/lib/paths'
 
-const clickSource = withBase('/media/audio/click.mp3')
-const switchSource = withBase('/media/audio/switch.mp3')
 const bgmSource = withBase('/media/audio/hacking-to-the-gate.mp3')
 ---
 
 <div id="site-audio" hidden transition:persist="site-audio">
   <audio
-    id="site-audio-click"
-    src={clickSource}
-    preload="auto"
-    aria-hidden="true"></audio>
-  <audio
-    id="site-audio-switch"
-    src={switchSource}
-    preload="auto"
-    aria-hidden="true"></audio>
-  <audio
     id="site-audio-bgm"
     src={bgmSource}
-    preload="metadata"
+    preload="auto"
     loop
     aria-hidden="true"></audio>
 </div>
 
-<script>
-  const audioStorageKey = 'fgl-audio-muted'
-  const pageSwitchSelector = 'a[data-page-switch-sound]'
-  const blankClickExclusions = [
-    'a',
-    'button',
-    'input',
-    'select',
-    'textarea',
-    'label',
-    'summary',
-    'details',
-    'form',
-    'dialog',
-    'p',
-    'h1',
-    'h2',
-    'h3',
-    'h4',
-    'h5',
-    'h6',
-    'li',
-    'dt',
-    'dd',
-    'blockquote',
-    'pre',
-    'code',
-    'span',
-    'time',
-    'small',
-    'strong',
-    'em',
-    'img',
-    'picture',
-    'svg',
-    'canvas',
-    'video',
-    'iframe',
-    'table',
-    '[role="button"]',
-    '[role="link"]',
-    '[contenteditable="true"]',
-    '[data-audio-silent-zone]',
-    '#nixie-loader',
-  ].join(',')
+<!-- Start during HTML parsing, before the loader, instead of waiting for a module. -->
+<script is:inline>
+  ;(() => {
+    const bgm = document.getElementById('site-audio-bgm')
+    if (!(bgm instanceof HTMLAudioElement)) return
 
-  let audioMuted = false
+    bgm.volume = 0.16
+    bgm.loop = true
+    if (document.documentElement.dataset.bgmPaused === 'true') {
+      bgm.pause()
+      return
+    }
+
+    const playback = bgm.play()
+    playback?.catch(() => {})
+  })()
+</script>
+
+<script>
+  const playbackStorageKey = 'fgl-bgm-paused'
+  let userPaused = false
+
   try {
-    audioMuted = localStorage.getItem(audioStorageKey) === 'true'
+    userPaused = localStorage.getItem(playbackStorageKey) === 'true'
   } catch {}
 
-  const getAudioTrack = (id: string) => {
-    const track = document.getElementById(id)
+  const getBgm = () => {
+    const track = document.getElementById('site-audio-bgm')
     return track instanceof HTMLAudioElement ? track : null
   }
 
-  const getAudioTracks = () =>
-    [
-      getAudioTrack('site-audio-click'),
-      getAudioTrack('site-audio-switch'),
-      getAudioTrack('site-audio-bgm'),
-    ].filter((track): track is HTMLAudioElement => track !== null)
+  const isBgmPlaying = () => {
+    const bgm = getBgm()
+    return Boolean(bgm && !bgm.paused && !bgm.ended)
+  }
 
-  const syncAudioButtons = () => {
-    document.documentElement.dataset.audioMuted = String(audioMuted)
+  const syncPlaybackButtons = () => {
+    const playing = isBgmPlaying()
+    document.documentElement.dataset.bgmPaused = String(userPaused)
+    document.documentElement.dataset.bgmPlaying = String(playing)
     document
       .querySelectorAll<HTMLButtonElement>('[data-audio-toggle]')
       .forEach((button) => {
-        button.setAttribute('aria-pressed', String(audioMuted))
-        button.setAttribute('aria-label', audioMuted ? '开启声音' : '静音')
+        button.setAttribute('aria-pressed', String(playing))
+        button.setAttribute(
+          'aria-label',
+          playing ? '暂停背景音乐' : '播放背景音乐',
+        )
       })
   }
 
-  const configureAudio = () => {
-    const click = getAudioTrack('site-audio-click')
-    const pageSwitch = getAudioTrack('site-audio-switch')
-    const bgm = getAudioTrack('site-audio-bgm')
+  const bindPlaybackEvents = () => {
+    const bgm = getBgm()
+    if (!bgm || bgm.dataset.playbackEventsBound === 'true') return
+    bgm.dataset.playbackEventsBound = 'true'
+    for (const event of ['play', 'playing', 'pause', 'ended']) {
+      bgm.addEventListener(event, syncPlaybackButtons)
+    }
+  }
 
-    if (click) click.volume = 0.38
-    if (pageSwitch) pageSwitch.volume = 0.68
-    if (bgm) {
-      bgm.volume = 0.16
-      bgm.loop = true
+  const configureBgm = () => {
+    const bgm = getBgm()
+    if (!bgm) return
+    bgm.volume = 0.16
+    bgm.loop = true
+    if (userPaused) bgm.pause()
+    bindPlaybackEvents()
+  }
+
+  const startBgm = async () => {
+    if (userPaused) return false
+    const bgm = getBgm()
+    if (!bgm) return false
+    if (!bgm.paused) {
+      syncPlaybackButtons()
+      return true
     }
 
-    getAudioTracks().forEach((track) => {
-      track.muted = audioMuted
-      if (audioMuted) track.pause()
-    })
-  }
-
-  const startBgm = () => {
-    if (audioMuted) return
-    const bgm = getAudioTrack('site-audio-bgm')
-    if (!bgm || !bgm.paused) return
-    bgm.muted = false
-    void bgm.play().catch(() => {})
-  }
-
-  const playEffect = (id: 'site-audio-click' | 'site-audio-switch') => {
-    if (audioMuted) return
-    const effect = getAudioTrack(id)
-    if (!effect) return
-    effect.muted = false
-    effect.pause()
-    effect.currentTime = 0
-    void effect.play().catch(() => {})
-  }
-
-  const setAudioMuted = (muted: boolean) => {
-    audioMuted = muted
-    getAudioTracks().forEach((track) => {
-      track.muted = muted
-      if (muted) track.pause()
-    })
     try {
-      localStorage.setItem(audioStorageKey, String(muted))
-    } catch {}
-    syncAudioButtons()
-    if (!muted) startBgm()
-  }
-
-  const normalizePathname = (pathname: string) =>
-    pathname.replace(/\/+$/, '') || '/'
-
-  const isPageSwitch = (link: HTMLAnchorElement) => {
-    if (
-      link.hasAttribute('download') ||
-      (link.target && link.target !== '_self') ||
-      link.getAttribute('aria-disabled') === 'true' ||
-      link.getAttribute('aria-current') === 'page'
-    )
+      await bgm.play()
+      syncPlaybackButtons()
+      return true
+    } catch {
+      syncPlaybackButtons()
       return false
-
-    const destination = new URL(link.href, window.location.href)
-    if (destination.origin !== window.location.origin) return false
-
-    return !(
-      normalizePathname(destination.pathname) ===
-        normalizePathname(window.location.pathname) &&
-      destination.search === window.location.search
-    )
+    }
   }
 
-  const isPrimaryClick = (event: MouseEvent) =>
-    !event.defaultPrevented &&
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.altKey &&
-    !event.shiftKey
+  const storePlaybackPreference = () => {
+    try {
+      localStorage.setItem(playbackStorageKey, String(userPaused))
+    } catch {}
+  }
 
-  const handleAudioClick = (event: MouseEvent) => {
-    if (!isPrimaryClick(event)) return
+  const setBgmPlaying = (shouldPlay: boolean) => {
+    userPaused = !shouldPlay
+    storePlaybackPreference()
+
+    const bgm = getBgm()
+    if (!shouldPlay) {
+      bgm?.pause()
+      syncPlaybackButtons()
+      return
+    }
+
+    void startBgm()
+  }
+
+  const handlePlaybackToggle = (event: MouseEvent) => {
     const target = event.target
     if (!(target instanceof Element)) return
-
     const toggle = target.closest<HTMLButtonElement>('[data-audio-toggle]')
-    if (toggle) {
-      setAudioMuted(!audioMuted)
-      return
-    }
+    if (!toggle) return
 
-    startBgm()
-    if (audioMuted) return
-
-    const pageSwitch = target.closest<HTMLAnchorElement>(pageSwitchSelector)
-    if (pageSwitch && isPageSwitch(pageSwitch)) {
-      playEffect('site-audio-switch')
-      return
-    }
-
-    if (!target.closest(blankClickExclusions)) {
-      playEffect('site-audio-click')
-    }
+    const bgm = getBgm()
+    setBgmPlaying(bgm?.paused ?? true)
   }
 
-  configureAudio()
-  syncAudioButtons()
-  startBgm()
+  const unlockPlayback = (event: Event) => {
+    if (userPaused || isBgmPlaying()) return
+    const target = event.target
+    if (
+      target instanceof Element &&
+      target.closest<HTMLButtonElement>('[data-audio-toggle]')
+    )
+      return
+    void startBgm()
+  }
 
-  document.addEventListener('click', handleAudioClick, { capture: true })
+  configureBgm()
+  syncPlaybackButtons()
+  void startBgm()
+
+  document.addEventListener('pointerdown', unlockPlayback, { capture: true })
+  document.addEventListener('keydown', unlockPlayback, { capture: true })
+  document.addEventListener('click', handlePlaybackToggle, { capture: true })
   document.addEventListener('astro:page-load', () => {
-    configureAudio()
-    syncAudioButtons()
-    startBgm()
+    configureBgm()
+    syncPlaybackButtons()
+    void startBgm()
   })
   document.addEventListener('astro:before-swap', (event) => {
     const transitionEvent = event as Event & { newDocument?: Document }
-    transitionEvent.newDocument?.documentElement.setAttribute(
-      'data-audio-muted',
-      String(audioMuted),
-    )
+    const nextRoot = transitionEvent.newDocument?.documentElement
+    if (!nextRoot) return
+    nextRoot.dataset.bgmPaused = String(userPaused)
+    nextRoot.dataset.bgmPlaying = String(isBgmPlaying())
   })
 </script>
