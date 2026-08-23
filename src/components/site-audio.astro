@@ -21,13 +21,39 @@ const bgmSource = withBase('/media/audio/hacking-to-the-gate.mp3')
 
     bgm.volume = 0.16
     bgm.loop = true
+    const syncEarlyPlaybackState = () => {
+      document.documentElement.dataset.bgmPlaying = String(!bgm.paused)
+    }
+    const tryEarlyPlayback = () => {
+      const playback = bgm.play()
+      playback?.catch(syncEarlyPlaybackState)
+    }
+    const unlockEarlyPlayback = (event) => {
+      if (event.type !== 'pointerdown') {
+        document.removeEventListener('pointerdown', unlockEarlyPlayback, true)
+        document.removeEventListener('keydown', unlockEarlyPlayback, true)
+        document.removeEventListener('click', unlockEarlyPlayback, true)
+      }
+      const target = event.target
+      if (
+        document.documentElement.dataset.bgmPaused === 'true' ||
+        (target instanceof Element && target.closest('[data-audio-toggle]'))
+      )
+        return
+      tryEarlyPlayback()
+    }
+
+    bgm.addEventListener('play', syncEarlyPlaybackState)
+    bgm.addEventListener('pause', syncEarlyPlaybackState)
+    document.addEventListener('pointerdown', unlockEarlyPlayback, true)
+    document.addEventListener('keydown', unlockEarlyPlayback, true)
+    document.addEventListener('click', unlockEarlyPlayback, true)
     if (document.documentElement.dataset.bgmPaused === 'true') {
       bgm.pause()
       return
     }
 
-    const playback = bgm.play()
-    playback?.catch(() => {})
+    tryEarlyPlayback()
   })()
 </script>
 
@@ -125,7 +151,10 @@ const bgmSource = withBase('/media/audio/hacking-to-the-gate.mp3')
     const target = event.target
     if (!(target instanceof Element)) return
     const toggle = target.closest<HTMLButtonElement>('[data-audio-toggle]')
-    if (!toggle) return
+    if (!toggle) {
+      void startBgm()
+      return
+    }
 
     const bgm = getBgm()
     setBgmPlaying(bgm?.paused ?? true)
