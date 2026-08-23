@@ -185,17 +185,27 @@ test('homepage keeps the ordered carousel, NEWS entry point, and lean footer', (
   )
 })
 
-test('desktop and mobile page tabs use the persisted switch sound', () => {
+test('site audio groups its media and covers desktop and mobile controls', () => {
   const homepage = readFileSync(join(dist, 'index.html'), 'utf8')
+  const controller = readFileSync(
+    join(root, 'src/components/site-audio.astro'),
+    'utf8',
+  )
   const desktopNavigation = homepage.match(
     /<div\b[^>]*class="desktop-navigation"[^>]*>[\s\S]*?<\/div>/,
+  )?.[0]
+  const mobileControls = homepage.match(
+    /<div\b[^>]*class="navigation-controls"[^>]*>[\s\S]*?<\/div>/,
   )?.[0]
   const mobileNavigation = homepage.match(
     /<nav\b[^>]*class="site-menu__nav"[^>]*>[\s\S]*?<\/nav>/,
   )?.[0]
-  const audio = homepage.match(/<audio[^>]+id="page-switch-sound"[^>]*>/)?.[0]
+  const audioRoot = homepage.match(
+    /<div\b[^>]*id="site-audio"[^>]*>[\s\S]*?<\/div>/,
+  )?.[0]
 
   assert.ok(desktopNavigation)
+  assert.ok(mobileControls)
   assert.ok(mobileNavigation)
   assert.equal(
     (desktopNavigation.match(/data-page-switch-sound/g) ?? []).length,
@@ -205,11 +215,30 @@ test('desktop and mobile page tabs use the persisted switch sound', () => {
     (mobileNavigation.match(/data-page-switch-sound/g) ?? []).length,
     4,
   )
-  assert.ok(audio)
-  assert.match(audio, /src="\/audio\/page-switch\.mp3"/)
-  assert.match(audio, /preload="auto"/)
-  assert.match(audio, /data-astro-transition-persist="page-switch-sound"/)
-  assert.ok(existsSync(join(dist, 'audio/page-switch.mp3')))
+  assert.equal(
+    (homepage.match(/<button\b[^>]*data-audio-toggle/g) ?? []).length,
+    2,
+  )
+  assert.match(desktopNavigation, /data-audio-toggle/)
+  assert.match(mobileControls, /data-audio-toggle/)
+  assert.equal((homepage.match(/class="audio-wave__bar"/g) ?? []).length, 6)
+  assert.equal((homepage.match(/class="audio-wave__slash"/g) ?? []).length, 2)
+
+  assert.ok(audioRoot)
+  assert.match(audioRoot, /data-astro-transition-persist="site-audio"/)
+  assert.match(audioRoot, /src="\/media\/audio\/click\.mp3"/)
+  assert.match(audioRoot, /src="\/media\/audio\/switch\.mp3"/)
+  assert.match(audioRoot, /src="\/media\/audio\/hacking-to-the-gate\.mp3"/)
+  assert.match(audioRoot, /id="site-audio-bgm"[^>]*preload="metadata"[^>]*loop/)
+  for (const file of ['click.mp3', 'switch.mp3', 'hacking-to-the-gate.mp3']) {
+    assert.ok(existsSync(join(dist, 'media/audio', file)))
+  }
+  assert.equal(existsSync(join(dist, 'audio/page-switch.mp3')), false)
+
+  assert.match(controller, /localStorage\.setItem\(audioStorageKey/)
+  assert.match(controller, /target\.closest\(blankClickExclusions\)/)
+  assert.match(controller, /track\.pause\(\)/)
+  assert.match(controller, /audioMuted \? '开启声音' : '静音'/)
 })
 
 test('contact renders the email form while unconfigured channels stay hidden', () => {

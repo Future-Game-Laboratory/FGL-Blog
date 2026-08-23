@@ -38,6 +38,9 @@ const base = import.meta.env.BASE_URL
   <Favicons />
   <script is:inline>
     try {
+      document.documentElement.dataset.audioMuted = String(
+        localStorage.getItem('fgl-audio-muted') === 'true',
+      )
       if (sessionStorage.getItem('institute-boot-seen') === '1') {
         document.documentElement.dataset.boot = 'seen'
       }

@@ -1,4 +1,5 @@
 ---
+import AudioToggle from '@/components/audio-toggle.astro'
 import Link from '@/components/link.astro'
 import { NAV_LINKS } from '@/consts'
 import { withBase } from '@/lib/paths'
@@ -42,9 +43,11 @@ const logo = withBase('/static/future-game-laboratory-lockup.png')
         }
       </ul>
     </nav>
+    <AudioToggle />
   </div>
 
   <div class="navigation-controls">
+    <AudioToggle />
     <button
       class="menu-trigger menu-toggle"
       id="site-menu-open"
@@ -146,6 +149,7 @@ const logo = withBase('/static/future-game-laboratory-lockup.png')
   }
 
   .desktop-navigation {
+    gap: clamp(0.45rem, 1.2vw, 0.85rem);
     margin-left: auto;
   }
 
